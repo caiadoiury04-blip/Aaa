@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Mine Guys</title>
+<style>
+body{margin:0;overflow:hidden;font-family:sans-serif;background:#000}
+canvas{display:block}
+button{padding:14px 24px;font-size:16px;border:none;border-radius:12px}
+#splash,#menu,#shop{
+position:fixed;inset:0;display:flex;flex-direction:column;
+align-items:center;justify-content:center;color:white;z-index:10
+}
+#splash{background:#3e8e41}
+#menu{background:#000}
+#shop{background:#111;display:none}
+#hud{position:fixed;top:10px;left:10px;color:white;font-size:15px;z-index:5}
+#jump{position:fixed;bottom:20px;right:20px}
+#back{position:fixed;bottom:20px;left:20px}
+</style>
+</head>
+
+<body>
+
+<div id="splash"><h1>⛏️ MINE GUYS ⛏️</h1><p>Gerando mundo...</p></div>
+
+<div id="menu" style="display:none">
+<h1>MINE GUYS</h1>
+<button onclick="start()">JOGAR</button>
+<button onclick="openShop()">SKINS</button>
+</div>
+
+<div id="shop">
+<h2>👕 SKINS</h2>
+<button onclick="buy('#ff4444',0)">Padrão (FREE)</button>
+<button onclick="buy('#4caf50',50)">Verde (50⭐)</button>
+<button onclick="buy('#2196f3',100)">Azul (100⭐)</button>
+<button onclick="buy('#ffeb3b',200)">Dourado (200⭐)</button>
+<button onclick="closeShop()">VOLTAR</button>
+</div>
+
+<div id="hud"></div>
+<button id="jump" onclick="jump()">PULAR</button>
+<button id="back" onclick="location.reload()">MENU</button>
+
+<canvas id="game"></canvas>
+
+<script>
+const c=document.getElementById("game"),x=c.getContext("2d");
+c.width=innerWidth;c.height=innerHeight;
+let ground=c.height-80,gravity=1,speed=4,score=0,phase=1,playing=false;
+let stars=+localStorage.getItem("stars")||0;
+let record=+localStorage.getItem("record")||0;
+let skin=localStorage.getItem("skin")||"#ff4444";
+
+let player={x:100,y:ground,w:40,h:40,vy:0,j:false,color:skin};
+let obs=[],coins=[],boss=null;
+
+setTimeout(()=>{
+ document.getElementById("splash").style.display="none";
+ document.getElementById("menu").style.display="flex";
+},2000);
+
+function start(){document.getElementById("menu").style.display="none";playing=true;loop();}
+function openShop(){document.getElementById("menu").style.display="none";document.getElementById("shop").style.display="flex";}
+function closeShop(){document.getElementById("shop").style.display="none";document.getElementById("menu").style.display="flex";}
+function buy(col,cost){
+ if(stars>=cost){stars-=cost;player.color=col;localStorage.setItem("skin",col);}
+}
+
+function jump(){
+ if(!player.j&&playing){player.vy=-18;player.j=true;}
+}
+addEventListener("touchstart",jump);
+
+setInterval(()=>{
+ if(!playing||boss) return;
+ obs.push({x:c.width,y:ground,w:40,h:40});
+ if(Math.random()<0.4) coins.push({x:c.width,y:ground-60,w:20,h:20});
+},1200);
+
+function hit(a,b){
+ return a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
+}
+
+function gameOver(){
+ record=Math.max(record,score);
+ localStorage.setItem("record",record);
+ localStorage.setItem("stars",stars);
+ alert("GAME OVER");
+ location.reload();
+}
+
+function spawnBoss(){
+ boss={x:c.width-150,y:ground-80,w:120,h:120,hp:20};
+}
+
+function loop(){
+ if(!playing) return;
+
+ // fases
+ if(score<1000) phase=1;
+ else if(score<2000) phase=2;
+ else if(score<3000) phase=3;
+ else if(score<4000) phase=4;
+ else if(score<5000) phase=5;
+ else if(!boss) spawnBoss();
+
+ // fundo
+ let bg=["#4caf50","#330000","#cceeff","#f4d03f","#87ceeb"][phase-1]||"#000";
+ x.fillStyle=bg;x.fillRect(0,0,c.width,c.height);
+
+ // chão
+ x.fillStyle=phase==2?"#ff3300":"#654321";
+ x.fillRect(0,ground+40,c.width,80);
+
+ // player
+ player.y+=player.vy;player.vy+=gravity;
+ if(player.y>=ground){player.y=ground;player.j=false;player.vy=0;}
+ x.save();
+ x.translate(player.x+20,player.y+20);
+ x.rotate(player.j?0.3:0);
+ x.fillStyle=player.color;
+ x.fillRect(-20,-20,40,40);
+ x.restore();
+
+ // obstáculos
+ obs.forEach(o=>{
+  o.x-=speed;x.fillStyle="#000";x.fillRect(o.x,o.y,o.w,o.h);
+  if(hit(player,o)) gameOver();
+ });
+ obs=obs.filter(o=>o.x+40>0);
+
+ // moedas
+ coins.forEach(cn=>{
+  cn.x-=speed;x.fillStyle="#ffd700";x.fillRect(cn.x,cn.y,cn.w,cn.h);
+  if(hit(player,cn)){stars++;cn.x=-100;}
+ });
+ coins=coins.filter(cn=>cn.x+20>0);
+
+ // CHEFÃO
+ if(boss){
+  boss.x-=2;
+  x.fillStyle="#880e4f";
+  x.fillRect(boss.x,boss.y,boss.w,boss.h);
+  if(hit(player,boss)){boss.hp--;player.vy=-20;}
+  if(boss.hp<=0){alert("VOCÊ DERROTOU O CHEFÃO! 🏆");stars+=100;gameOver();}
+ }
+
+ document.getElementById("hud").innerHTML=
+ `⛏️ Mine Guys | Fase ${phase}<br>⭐ ${stars} | Score ${score} | Recorde ${record}`;
+
+ score++;speed+=0.001;
+ requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
